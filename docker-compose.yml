@@ -1,0 +1,21 @@
+services:
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      PORT: ${PORT:-3000}
+      MAX_WORK_MS: ${MAX_WORK_MS:-5000}
+      # Set to the EC2 hostname so the UI shows the instance, not the container ID.
+      INSTANCE_NAME: ${INSTANCE_NAME:-}
+      SERVER_IP: ${SERVER_IP:-}
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${FRONTEND_PORT:-80}:80"
