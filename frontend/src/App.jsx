@@ -1,157 +1,157 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 
-// Empty value = same origin (nginx / ALB routes /api to the backend).
-const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+const NAV = [
+  ['about', 'About'],
+  ['operations', 'Operations'],
+  ['sustainability', 'Sustainability'],
+  ['contact', 'Contact'],
+];
 
-const BATCH_SIZE = 20;
-const WORK_DURATION_MS = 200;
+const OPERATIONS = [
+  { title: 'Open-Cast Mining', text: 'Large-scale surface mining delivering the bulk of our annual production with modern heavy earth-moving machinery.' },
+  { title: 'Underground Mining', text: 'Advanced underground methods with continuous monitoring and a strong focus on worker safety.' },
+  { title: 'Coal Logistics', text: 'Rail, road and conveyor networks that move coal from mine to power plants and industry across the country.' },
+  { title: 'Beneficiation', text: 'Washeries and processing plants that improve coal quality and reduce ash content.' },
+];
 
-async function timedFetch(path) {
-  const t0 = performance.now();
-  const res = await fetch(`${API_URL}${path}`, { cache: 'no-store' });
-  const data = await res.json().catch(() => ({}));
-  const responseTimeMs = Math.round(performance.now() - t0);
-  if (!res.ok) {
-    const err = new Error(data.error || `HTTP ${res.status}`);
-    err.data = data;
-    err.responseTimeMs = responseTimeMs;
-    throw err;
-  }
-  return { data, responseTimeMs };
-}
+const STATS = [
+  ['80+', 'Years of heritage'],
+  ['300+', 'Mines'],
+  ['250K+', 'Employees'],
+  ['8', 'Operating regions'],
+];
 
 export default function App() {
-  const [health, setHealth] = useState(null); // 'Healthy' | 'Unhealthy'
-  const [info, setInfo] = useState(null);
-  const [responseTime, setResponseTime] = useState(null);
-  const [error, setError] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [sent, setSent] = useState(false);
 
-  const [traffic, setTraffic] = useState([]);
-  const [generating, setGenerating] = useState(false);
-
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const h = await timedFetch('/api/health');
-      setHealth(h.data.status === 'healthy' ? 'Healthy' : 'Unhealthy');
-      const i = await timedFetch('/api/info');
-      setInfo(i.data);
-      setResponseTime(i.responseTimeMs);
-    } catch (e) {
-      setHealth('Unhealthy');
-      setError(e.message || 'Unable to reach backend');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
-
-  const generateTraffic = async () => {
-    setGenerating(true);
-    setTraffic([]);
-    const calls = Array.from({ length: BATCH_SIZE }, async (_, n) => {
-      try {
-        const { data, responseTimeMs } = await timedFetch(`/api/work?duration=${WORK_DURATION_MS}`);
-        return { n: n + 1, ok: true, hostname: data.hostname, count: data.requestCount, processing: data.processingTimeMs, responseTimeMs };
-      } catch (e) {
-        return { n: n + 1, ok: false, hostname: e.data?.hostname || '—', error: e.message, responseTimeMs: e.responseTimeMs };
-      }
-    });
-    const results = await Promise.all(calls);
-    setTraffic(results);
-    setGenerating(false);
-    refresh();
+  const onSubmit = (e) => {
+    e.preventDefault();
+    setSent(true);
+    e.target.reset();
   };
 
-  const perHost = traffic.reduce((acc, r) => {
-    if (r.ok) acc[r.hostname] = (acc[r.hostname] || 0) + 1;
-    return acc;
-  }, {});
-  const failures = traffic.filter((r) => !r.ok).length;
-
   return (
-    <div className="page">
-      <header className="header">
-        <h1>Coal India</h1>
-        <p>Sample Application – Infrastructure Scaling Demonstration</p>
+    <>
+      <header className="nav">
+        <div className="wrap nav-inner">
+          <a href="#top" className="brand">
+            <span className="logo">CI</span> Coal India
+          </a>
+          <button className="menu-btn" aria-label="Toggle menu" onClick={() => setOpen(!open)}>☰</button>
+          <nav className={open ? 'links open' : 'links'}>
+            {NAV.map(([id, label]) => (
+              <a key={id} href={`#${id}`} onClick={() => setOpen(false)}>{label}</a>
+            ))}
+          </nav>
+        </div>
       </header>
 
-      <main className="container">
-        <section className="welcome card">
-          <h2>Welcome to Coal India Sample Application</h2>
-          <span className={`badge ${health === 'Healthy' ? 'ok' : health ? 'bad' : ''}`}>
-            {health ? `● ${health}` : '● Checking…'}
-          </span>
-        </section>
-
-        {error && <div className="alert">Backend error: {error}</div>}
-
-        <section className="grid">
-          <Stat label="Backend Hostname" value={info?.hostname} />
-          <Stat label="Backend IP Address" value={info?.serverIp || 'N/A'} />
-          <Stat label="Server Timestamp" value={info ? new Date(info.timestamp).toLocaleString() : null} />
-          <Stat label="API Response Time" value={responseTime != null ? `${responseTime} ms` : null} />
-          <Stat label="Requests Handled (this instance)" value={info?.requestCount} />
-        </section>
-
-        <section className="actions">
-          <button className="btn primary" onClick={generateTraffic} disabled={generating}>
-            {generating ? 'Generating…' : 'Generate Traffic'}
-          </button>
-          <button className="btn" onClick={refresh} disabled={loading}>
-            {loading ? 'Refreshing…' : 'Refresh Server Information'}
-          </button>
-        </section>
-
-        {traffic.length > 0 && (
-          <section className="card">
-            <h3>Traffic Results</h3>
-            <p className="muted">
-              {BATCH_SIZE} requests to /api/work?duration={WORK_DURATION_MS} · {failures} failed
+      <main id="top">
+        <section className="hero">
+          <div className="wrap">
+            <p className="eyebrow">Coal India Limited</p>
+            <h1>Powering India's Growth Through Coal</h1>
+            <p className="lead">
+              Producing energy that drives industry, lights homes and builds the nation, responsibly and reliably.
             </p>
-            <div className="chips">
-              {Object.entries(perHost).map(([h, c]) => (
-                <span className="chip" key={h}>{h}: {c}</span>
+            <a className="btn" href="#about">Learn more</a>
+          </div>
+        </section>
+
+        <section className="stats">
+          <div className="wrap stats-grid">
+            {STATS.map(([n, l]) => (
+              <div key={l}><strong>{n}</strong><span>{l}</span></div>
+            ))}
+          </div>
+        </section>
+
+        <section id="about" className="section">
+          <div className="wrap two-col">
+            <div className="placeholder img-a" role="img" aria-label="Mining landscape placeholder" />
+            <div>
+              <h2>About Coal India</h2>
+              <p>
+                Coal India is one of the world's largest coal producers, supplying the fuel that powers a large share of the
+                country's electricity. Our teams work across multiple regions to deliver dependable supply to power, steel and
+                cement industries.
+              </p>
+              <p>
+                We combine decades of experience with modern technology, with safety, efficiency and community well-being at the
+                centre of everything we do.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section id="operations" className="section alt">
+          <div className="wrap">
+            <h2 className="center">Our Operations</h2>
+            <div className="cards">
+              {OPERATIONS.map((o) => (
+                <article className="card" key={o.title}>
+                  <div className="card-bar" />
+                  <h3>{o.title}</h3>
+                  <p>{o.text}</p>
+                </article>
               ))}
             </div>
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr><th>#</th><th>Handled by</th><th>Instance req. count</th><th>Processing</th><th>Round trip</th><th>Status</th></tr>
-                </thead>
-                <tbody>
-                  {traffic.map((r) => (
-                    <tr key={r.n}>
-                      <td>{r.n}</td>
-                      <td>{r.hostname}</td>
-                      <td>{r.ok ? r.count : '—'}</td>
-                      <td>{r.ok ? `${r.processing} ms` : '—'}</td>
-                      <td>{r.responseTimeMs != null ? `${r.responseTimeMs} ms` : '—'}</td>
-                      <td className={r.ok ? 'ok-text' : 'bad-text'}>{r.ok ? 'OK' : r.error}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          </div>
+        </section>
+
+        <section id="sustainability" className="section">
+          <div className="wrap two-col reverse">
+            <div>
+              <h2>Sustainability</h2>
+              <p>
+                We are committed to responsible mining: reclaiming land, planting millions of trees, conserving water and
+                investing in cleaner coal technologies and renewable energy.
+              </p>
+              <ul className="ticks">
+                <li>Mine land reclamation and afforestation</li>
+                <li>Water recycling and conservation</li>
+                <li>Solar projects at mining sites</li>
+                <li>Skill development for local communities</li>
+              </ul>
             </div>
-          </section>
-        )}
+            <div className="placeholder img-b" role="img" aria-label="Green reclamation placeholder" />
+          </div>
+        </section>
+
+        <section id="contact" className="section alt">
+          <div className="wrap contact">
+            <div>
+              <h2>Contact Us</h2>
+              <p>Sample address: Coal Bhawan, Premlata Building, Kolkata, India</p>
+              <p>Email: info@example.com</p>
+              <p>Phone: +91 00000 00000</p>
+            </div>
+            <form onSubmit={onSubmit}>
+              <input name="name" placeholder="Your name" required />
+              <input name="email" type="email" placeholder="Your email" required />
+              <textarea name="message" rows="4" placeholder="Message" required />
+              <button className="btn" type="submit">Send message</button>
+              {sent && <p className="thanks">Thank you. This is a demo form, so no message was sent.</p>}
+            </form>
+          </div>
+        </section>
       </main>
 
-      <footer className="footer">Coal India · Sample Application</footer>
-    </div>
-  );
-}
-
-function Stat({ label, value }) {
-  return (
-    <div className="card stat">
-      <div className="label">{label}</div>
-      <div className="value">{value ?? '—'}</div>
-    </div>
+      <footer className="footer">
+        <div className="wrap footer-inner">
+          <div>
+            <span className="brand"><span className="logo">CI</span> Coal India</span>
+            <p>Powering India's growth.</p>
+          </div>
+          <div className="footer-links">
+            {NAV.map(([id, label]) => (
+              <a key={id} href={`#${id}`}>{label}</a>
+            ))}
+          </div>
+        </div>
+        <p className="copy">© {new Date().getFullYear()} Coal India. Sample demo website. All content is placeholder.</p>
+      </footer>
+    </>
   );
 }

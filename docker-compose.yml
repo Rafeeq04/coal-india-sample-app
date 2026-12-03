@@ -4,10 +4,6 @@ services:
     restart: unless-stopped
     environment:
       PORT: ${PORT:-3000}
-      MAX_WORK_MS: ${MAX_WORK_MS:-5000}
-      # Set to the EC2 hostname so the UI shows the instance, not the container ID.
-      INSTANCE_NAME: ${INSTANCE_NAME:-}
-      SERVER_IP: ${SERVER_IP:-}
 
   frontend:
     build:
