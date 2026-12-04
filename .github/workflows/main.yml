@@ -1,0 +1,110 @@
+
+name: Coal India - EKS CI/CD
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coal-india-deployment
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-south-1
+  AWS_ACCOUNT_ID: "398980796913"
+  EKS_CLUSTER: coal-india-dev-eks
+  NAMESPACE: coal-india-demo
+
+jobs:
+  build-and-deploy:
+    name: Build, Push and Deploy
+    runs-on: [self-hosted, linux, x64, coal-india]
+
+    steps:
+      # 1. Checkout source code
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # 2. Verify environment
+      - name: Verify tools
+        run: |
+          aws --version
+          docker --version
+          kubectl version --client
+
+      # 3. Login to AWS ECR
+      - name: Login to ECR
+        run: |
+          aws ecr get-login-password --region "$AWS_REGION" |
+          docker login \
+            --username AWS \
+            --password-stdin \
+            "$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com"
+
+      # 4. Build frontend
+      - name: Build frontend
+        run: |
+          docker build \
+            -t coal-india-frontend:$GITHUB_SHA \
+            ./frontend
+
+      # 5. Push frontend
+      - name: Push frontend
+        run: |
+          docker tag coal-india-frontend:$GITHUB_SHA \
+            $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/coal-india-frontend-demo:$GITHUB_SHA
+
+          docker push \
+            $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/coal-india-frontend-demo:$GITHUB_SHA
+
+      # 6. Build backend
+      - name: Build backend
+        run: |
+          docker build \
+            -t coal-india-backend:$GITHUB_SHA \
+            ./backend
+
+      # 7. Push backend
+      - name: Push backend
+        run: |
+          docker tag coal-india-backend:$GITHUB_SHA \
+            $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/coal-india-backend-demo:$GITHUB_SHA
+
+          docker push \
+            $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/coal-india-backend-demo:$GITHUB_SHA
+
+      # 8. Configure EKS
+      - name: Configure EKS
+        run: |
+          aws eks update-kubeconfig \
+            --region "$AWS_REGION" \
+            --name "$EKS_CLUSTER"
+
+      # 9. Deploy frontend
+      - name: Deploy frontend
+        run: |
+          kubectl set image deployment/coal-india-frontend \
+            frontend=$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/coal-india-frontend-demo:$GITHUB_SHA \
+            -n "$NAMESPACE"
+
+          kubectl rollout status deployment/coal-india-frontend \
+            -n "$NAMESPACE" --timeout=300s
+
+      # 10. Deploy backend
+      - name: Deploy backend
+        run: |
+          kubectl set image deployment/coal-india-backend \
+            backend=$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/coal-india-backend-demo:$GITHUB_SHA \
+            -n "$NAMESPACE"
+
+          kubectl rollout status deployment/coal-india-backend \
+            -n "$NAMESPACE" --timeout=300s
+
+      # 11. Verify
+      - name: Verify deployment
+        run: |
+          kubectl get deployments -n "$NAMESPACE"
+          kubectl get pods -n "$NAMESPACE"
+          kubectl get hpa -n "$NAMESPACE"
