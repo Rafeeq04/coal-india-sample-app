@@ -51,7 +51,7 @@ export default function App() {
         <section className="hero">
           <div className="wrap">
             <p className="eyebrow">Coal India Limited</p>
-            <h1>Powering India's Growth Through Coal DEMO</h1>
+            <h1>Powering India's Growth Through Coal pod test</h1>
             <p className="lead">
               Producing energy that drives industry, lights homes and builds the nation, responsibly and reliably.
             </p>
